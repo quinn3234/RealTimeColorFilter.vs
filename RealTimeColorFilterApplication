@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Real-Time Color Filter App</title>
+
+    <style>
+        body {
+            margin: 0;
+            background: #0b0b0b;
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+
+        h1 {
+            margin: 15px 0;
+        }
+
+        .container {
+            position: relative;
+            margin: auto;
+            width: 720px;
+        }
+
+        video,
+        canvas {
+            width: 720px;
+            height: 540px;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(0, 255, 255, 0.25);
+        }
+
+        video {
+            display: none;
+        }
+
+        .controls {
+            width: 720px;
+            margin: 20px auto;
+            background: #141414;
+            padding: 15px;
+            border-radius: 12px;
+        }
+
+        label {
+            display: block;
+            text-align: left;
+            margin: 8px 0;
+        }
+
+        input[type="range"] {
+            width: 100%;
+        }
+
+        button,
+        select {
+            margin: 6px;
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: none;
+            background: #00cfc8;
+            color: #000;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover,
+        select:hover {
+            background: #00fff7;
+        }
+
+        .btn-group {
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>🎨 Real-Time Color Filter Application</h1>
+
+    <div class="container">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <div class="controls">
+
+        <select id="preset">
+            <option value="normal">Normal</option>
+            <option value="warm">Warm</option>
+            <option value="cool">Cool</option>
+            <option value="bw">Black & White</option>
+            <option value="vintage">Vintage</option>
+        </select>
+
+        <label>Brightness <input type="range" id="brightness" min="0" max="200" value="100"></label>
+        <label>Contrast <input type="range" id="contrast" min="0" max="200" value="100"></label>
+        <label>Saturation <input type="range" id="saturation" min="0" max="200" value="100"></label>
+        <label>Hue <input type="range" id="hue" min="0" max="360" value="0"></label>
+
+        <label>Red <input type="range" id="red" min="0" max="200" value="100"></label>
+        <label>Green <input type="range" id="green" min="0" max="200" value="100"></label>
+        <label>Blue <input type="range" id="blue" min="0" max="200" value="100"></label>
+
+        <div class="btn-group">
+            <button onclick="takeSnapshot()">📸 Snapshot</button>
+            <button onclick="resetFilters()">♻ Reset</button>
+            <button onclick="toggleFullscreen()">⛶ Fullscreen</button>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById("video");
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+
+        const sliders = {
+            brightness: document.getElementById("brightness"),
+            contrast: document.getElementById("contrast"),
+            saturation: document.getElementById("saturation"),
+            hue: document.getElementById("hue"),
+            red: document.getElementById("red"),
+            green: document.getElementById("green"),
+            blue: document.getElementById("blue")
+        };
+
+        const preset = document.getElementById("preset");
+
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(stream => {
+                video.srcObject = stream;
+                video.play();
+            })
+            .catch(() => alert("Camera access required"));
+
+        video.addEventListener("play", () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            render();
+        });
+
+        preset.addEventListener("change", applyPreset);
+
+        function applyPreset() {
+            const presets = {
+                normal: [100, 100, 100, 0, 100, 100, 100],
+                warm: [110, 110, 120, 10, 120, 100, 90],
+                cool: [100, 105, 90, -10, 90, 100, 120],
+                bw: [100, 120, 0, 0, 100, 100, 100],
+                vintage: [110, 90, 80, 15, 120, 105, 90]
+            };
+
+            const values = presets[preset.value];
+            Object.keys(sliders).forEach((key, i) => {
+                sliders[key].value = values[i];
+            });
+        }
+
+        function render() {
+            ctx.filter = `
+      brightness(${sliders.brightness.value}%)
+      contrast(${sliders.contrast.value}%)
+      saturate(${sliders.saturation.value}%)
+      hue-rotate(${sliders.hue.value}deg)
+    `;
+
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            let imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            let d = imgData.data;
+
+            for (let i = 0; i < d.length; i += 4) {
+                d[i] *= sliders.red.value / 100;
+                d[i + 1] *= sliders.green.value / 100;
+                d[i + 2] *= sliders.blue.value / 100;
+            }
+
+            ctx.putImageData(imgData, 0, 0);
+            requestAnimationFrame(render);
+        }
+
+        function takeSnapshot() {
+            const link = document.createElement("a");
+            link.download = "snapshot.png";
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+
+        function resetFilters() {
+            preset.value = "normal";
+            applyPreset();
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                canvas.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+    </script>
+
+</body>
+
+</html>
